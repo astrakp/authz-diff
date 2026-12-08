@@ -12,4 +12,6 @@ build/
 !pyproject.json
 demo-report.*
 report.*
+!docs/*.md
+!docs/*.html
 .DS_Store

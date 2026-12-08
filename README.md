@@ -1,5 +1,9 @@
 # authz-diff
 
+[![ci](https://github.com/astrakp/authz-diff/actions/workflows/ci.yml/badge.svg)](https://github.com/astrakp/authz-diff/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
+
 Replay API endpoints as multiple roles and flag potential **IDOR/BOLA** and **missing-authorization** gaps.
 
 It takes an OpenAPI spec (or a small JSON endpoint list) plus a set of roles (tokens/headers), replays each endpoint as every role, and diffs the responses. Output is a triage-ready HTML/JSON/Markdown report.
@@ -88,6 +92,8 @@ Output:
 [+] wrote report.json
 [!] findings: HIGH=2 MEDIUM=1
 ```
+
+See a full example: [`docs/sample-report.md`](docs/sample-report.md) (generated against the included vulnerable demo API).
 
 ## Demo (local)
 
