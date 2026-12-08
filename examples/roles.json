@@ -1,0 +1,7 @@
+{
+  "roles": [
+    { "name": "anon", "token": null },
+    { "name": "user", "token": "USER_TOKEN_HERE" },
+    { "name": "admin", "token": "ADMIN_TOKEN_HERE" }
+  ]
+}

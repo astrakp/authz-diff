@@ -1,0 +1,6 @@
+{
+  "roles": [
+    { "name": "anon", "token": null },
+    { "name": "user", "token": "user-token-demo" }
+  ]
+}

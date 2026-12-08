@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+.pytest_cache/
+*.html
+*.json
+!examples/*.json
+!examples/*.openapi.json
+!pyproject.json
+demo-report.*
+report.*
+.DS_Store

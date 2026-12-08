@@ -1,0 +1,10 @@
+{
+  "endpoints": [
+    { "method": "GET", "path": "/api/v1/profile", "name": "getProfile" },
+    { "method": "GET", "path": "/api/v1/users/{id}", "name": "getUserById", "path_params": { "id": "2" } },
+    { "method": "GET", "path": "/api/v1/admin/users", "name": "listUsersAdmin" },
+    { "method": "POST", "path": "/api/v1/users/{id}/email", "name": "changeEmail",
+      "path_params": { "id": "2" },
+      "body": { "email": "test@example.com" } }
+  ]
+}
