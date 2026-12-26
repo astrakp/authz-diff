@@ -32,14 +32,14 @@ def _endpoint_from_dict(d: dict[str, Any]) -> Endpoint:
         body=d.get("body"),
         query=d.get("query") or {},
         path_params=d.get("path_params") or {},
+        path_params_by_role=d.get("path_params_by_role") or d.get("vars_by_role") or {},
+        public=bool(d.get("public", False)),
+        owner_role=d.get("owner_role", ""),
     )
 
 
 def _from_openapi(spec: dict[str, Any]) -> list[Endpoint]:
     endpoints: list[Endpoint] = []
-    base = ""
-    servers = spec.get("servers") or []
-    # keep base empty; user supplies --base-url. servers often absolute.
     for path, item in (spec.get("paths") or {}).items():
         if not isinstance(item, dict):
             continue
@@ -50,9 +50,11 @@ def _from_openapi(spec: dict[str, Any]) -> list[Endpoint]:
             if not isinstance(op, dict):
                 continue
             name = op.get("operationId") or op.get("summary") or ""
-            path_params = _synth_path_params(common_params + (op.get("parameters") or []))
+            params = common_params + (op.get("parameters") or [])
+            path_params = _synth_path_params(params)
             body = _synth_body(op)
-            query = _synth_query(common_params + (op.get("parameters") or []))
+            query = _synth_query(params)
+            x = op.get("x-authz-diff") or {}
             endpoints.append(
                 Endpoint(
                     method=method.upper(),
@@ -61,6 +63,9 @@ def _from_openapi(spec: dict[str, Any]) -> list[Endpoint]:
                     body=body,
                     query=query,
                     path_params=path_params,
+                    path_params_by_role=x.get("path_params_by_role") or {},
+                    public=bool(x.get("public", False)),
+                    owner_role=x.get("owner_role", ""),
                 )
             )
     return endpoints
@@ -157,5 +162,10 @@ def _example_from_schema(schema: dict[str, Any]) -> Any:
     if t == "string":
         if "enum" in schema and schema["enum"]:
             return schema["enum"][0]
+        fmt = schema.get("format")
+        if fmt == "uuid":
+            return "00000000-0000-0000-0000-000000000001"
+        if fmt in ("date-time", "date"):
+            return "2025-01-01T00:00:00Z"
         return "test"
     return None

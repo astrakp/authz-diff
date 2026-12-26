@@ -4,29 +4,32 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
 
-Replay API endpoints as multiple roles and flag potential **IDOR/BOLA** and **missing-authorization** gaps.
+Replay API endpoints as multiple identities and flag potential **BOLA/IDOR** and **missing-authorization** gaps — with evidence you can confirm by hand.
 
-It takes an OpenAPI spec (or a small JSON endpoint list) plus a set of roles (tokens/headers), replays each endpoint as every role, and diffs the responses. Output is a triage-ready HTML/JSON/Markdown report.
+`authz-diff` takes an OpenAPI spec (or a small endpoint list) plus a set of roles (tokens/headers/cookies/vars), replays each endpoint as every role, and diffs the responses. Output is a triage-ready HTML/JSON/Markdown report.
 
-> Built for authorized security testing only. You are responsible for having permission to test the target.
+> For authorized security testing only. You are responsible for having permission to test the target.
 
 ## Why
 
-Broken Object Level Authorization (BOLA/IDOR) is the #1 API risk (OWASP API1:2023). The fastest first pass is mechanical: hit the same object endpoint as user A, user B, and anonymous — and see who gets a 200. `authz-diff` automates that pass so you spend time confirming real issues, not replaying requests by hand.
+Broken Object Level Authorization (BOLA/IDOR) is the #1 API risk (OWASP API1:2023). The fastest first pass is mechanical: hit the same object endpoint as user A, user B, and anonymous — and see who gets a real response. `authz-diff` automates that pass so you spend time confirming real issues, not replaying requests by hand.
 
-## Features
+## What it does
 
-- **OpenAPI 3.x** input (auto-discovers endpoints + synthesizes example params/bodies) or a simple endpoints JSON.
-- Role-based replay: `anon`, `user`, `admin` (any number of roles; bring your own tokens/headers/cookies).
-- Heuristics that flag:
-  - `missing_auth` — unauthenticated role receives 2xx
-  - `potential_bola` — an object endpoint (`/users/{id}`) succeeds for multiple distinct roles
+- **OpenAPI 3.x** input (auto-discovers endpoints, synthesizes example params/bodies) or a simple endpoints JSON.
+- **Multi-identity replay:** any number of roles (`anon`, `userA`, `userB`, `admin`...), each with its own token/headers/cookies/vars.
+- **Per-role object IDs:** resolve `{id}` differently per role (critical for real BOLA testing).
+- **Evidence-first findings:** status/length/body fingerprint, resolved URL, and a redacted `curl` repro per finding.
+- **Heuristics (triage, not proof):**
+  - `missing_auth` — unauthenticated role receives 2xx on a non-public endpoint
+  - `potential_bola` — an object endpoint succeeds for a different principal than the owner (stronger when response fingerprints match)
   - `object_accessible_cross_role` — anon + authenticated both succeed on an object endpoint
   - `state_change_without_clear_auth_boundary` — mutating method succeeds across roles
   - `server_error` / `request_error` — 5xx or transport failures worth a look
-- Reports: **HTML** (shareable), **Markdown**, **JSON** (machine-readable).
-- CI-friendly: `--fail-on high` exits non-zero when findings meet a threshold.
-- Zero runtime dependencies (stdlib only). Python 3.10+.
+- **Reports:** HTML (shareable), Markdown, JSON (machine-readable).
+- **Safe-by-default controls:** `--dry-run`, `--max-requests`, `--only-methods`, TLS verification on by default.
+- **CI-friendly:** `--fail-on high` exits non-zero when findings meet a threshold.
+- **Zero runtime dependencies** (stdlib only). Python 3.10+.
 
 ## Install
 
@@ -51,56 +54,77 @@ PYTHONPATH=. python -m authz_diff --help
 {
   "roles": [
     { "name": "anon",  "token": null },
-    { "name": "user",  "token": "USER_JWT_HERE" },
-    { "name": "admin", "token": "ADMIN_JWT_HERE" }
+    { "name": "userA", "token": "USER_A_JWT", "vars": { "id": "1" } },
+    { "name": "userB", "token": "USER_B_JWT", "vars": { "id": "2" } },
+    { "name": "admin", "token": "ADMIN_JWT",  "vars": { "id": "1" } }
   ]
 }
 ```
 
-Each role may also set `"headers": {"X-Api-Key": "..."}` and/or `"cookies": "session=..."`.
+Each role may also set `"headers"`, `"cookies"`, and `"vars"` (used to resolve `{id}` / `{org}` / any `{param}` in paths).
 
-2. Point at a spec (OpenAPI) or an endpoint list:
+2. Define endpoints (`endpoints.json`). For BOLA, set `owner_role` and map the same object to a different principal:
 
 ```json
 {
   "endpoints": [
-    { "method": "GET",  "path": "/api/v1/profile" },
-    { "method": "GET",  "path": "/api/v1/users/{id}", "path_params": { "id": "2" } },
-    { "method": "POST", "path": "/api/v1/users/{id}/email",
-      "path_params": { "id": "2" }, "body": { "email": "test@example.com" } }
+    { "method": "GET", "path": "/api/v1/profile", "name": "getProfile" },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/{id}",
+      "name": "getUserById",
+      "owner_role": "userB",
+      "path_params_by_role": { "userA": { "id": "2" }, "userB": { "id": "2" }, "admin": { "id": "2" } }
+    },
+    { "method": "GET", "path": "/api/v1/admin/users", "name": "listUsersAdmin" },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/{id}/email",
+      "name": "changeEmail",
+      "owner_role": "userB",
+      "path_params_by_role": { "userA": { "id": "2" }, "userB": { "id": "2" }, "admin": { "id": "2" } },
+      "body": { "email": "test@example.com" }
+    }
   ]
 }
 ```
 
-3. Run:
+3. Dry-run first (no requests sent):
+
+```bash
+authz-diff --base-url https://api.target.tld --spec endpoints.json --roles roles.json --dry-run
+```
+
+4. Run:
 
 ```bash
 authz-diff \
   --base-url https://api.target.tld \
-  --spec examples/endpoints.json \
-  --roles examples/roles.json \
+  --spec endpoints.json \
+  --roles roles.json \
   --out report \
-  --format both
+  --format both \
+  --only-methods GET,POST \
+  --max-requests 200
 ```
 
 Output:
 
-```
-[*] 4 endpoints x 3 roles -> https://api.target.tld
+```text
+[*] 4 endpoints x 4 roles -> https://api.target.tld (16 planned requests)
 [+] wrote report.md
 [+] wrote report.html
 [+] wrote report.json
-[!] findings: HIGH=2 MEDIUM=1
+[!] findings: HIGH=5 MEDIUM=1
+[i] heuristic triage only — confirm exploitability before reporting
 ```
-
-See a full example: [`docs/sample-report.md`](docs/sample-report.md) (generated against the included vulnerable demo API).
 
 ## Demo (local)
 
-A tiny vulnerable demo API is included so you can see it work end-to-end:
+A deliberately vulnerable demo API is included so you can see it work end-to-end:
 
 ```bash
-# terminal 1 — start the deliberately-vulnerable demo API
+# terminal 1 — start the vulnerable demo API
 python examples/vuln_api.py
 
 # terminal 2 — scan it
@@ -114,48 +138,61 @@ The demo server intentionally exposes:
 - `/api/v1/users/{id}` with **no ownership check** (BOLA) and no auth.
 - `/api/v1/admin/users` with **no auth**.
 - `/api/v1/users/{id}/email` (state-changing) with **no auth/ownership check**.
+- `/api/v1/profile` correctly requires a Bearer token (control case).
 
-`authz-diff` flags these so you can confirm and report them.
+`authz-diff` flags the vulnerable cases and reports evidence (fingerprint + redacted curl) for manual confirmation.
 
 ## Interpreting results
 
 | Kind | What it means | Next step |
 |---|---|---|
-| `missing_auth` | Anon got 2xx | Confirm the endpoint isn't meant to be public. |
-| `potential_bola` | Same object endpoint succeeded for 2+ authenticated roles | Confirm the object ID belongs to another principal (swap IDs). |
+| `missing_auth` | Anon got 2xx on a non-public endpoint | Confirm it isn't meant to be public; mark `public: true` if it is. |
+| `potential_bola` | A different principal accessed an owner's object (stronger when fingerprints match) | Confirm the object belongs to the other principal and the response contains real data. |
 | `object_accessible_cross_role` | Anon + authed both got 2xx on an object | Confirm ownership enforcement & intended exposure. |
-| `state_change_without_clear_auth_boundary` | Mutating call succeeded across roles | Verify authz, not just auth; try cross-principal ID. |
-| `server_error` | 5xx on a role | Inspect; may hide an auth bypass or input bug. |
+| `state_change_without_clear_auth_boundary` | Mutating call succeeded across roles | Verify object-level authz; confirm real state change. |
+| `server_error` | 5xx on a role | Inspect; may hide an auth bypass or unsafe error path. |
 
-**Heuristics are triage, not proof.** A finding means "look here" — confirm exploitability (different principal's object, real state change) before reporting.
+**Heuristics are triage, not proof.** A finding means "look here" — confirm exploitability (different principal's object, real state change, sensitive data exposure) before reporting.
 
 ## Options
 
-```
+```text
 --base-url URL        Target base URL (required)
 --spec PATH           OpenAPI JSON or endpoints JSON (required)
 --roles PATH          Roles JSON (required)
 --out BASENAME        Output basename (default: authz-diff-report)
 --format md|html|both|json
 --timeout SECONDS     Per-request timeout (default: 10)
---insecure            Disable TLS verification
+--insecure            Disable TLS verification (off by default)
 --header 'K: V'       Extra header on every request (repeatable)
+--max-requests N      Cap total requests (safety guard)
+--only-methods LIST   Comma-separated methods, e.g. GET,POST
+--dry-run             Print planned requests; send nothing
 --fail-on none|high|medium|low|info   CI exit code threshold
 ```
 
-## Limitations / honest notes
+## Limitations (honest)
 
-- No crawler. You provide the spec/endpoints (point it at a Burp-exported/OpenAPI spec for coverage).
+- No crawler. You provide the spec/endpoints (point it at an OpenAPI spec or a Burp-exported list for coverage).
 - Heuristic, not a proof engine — it surfaces candidates; you confirm impact.
 - Does not handle multi-step auth flows, CSRF tokens, or refresh-token rotation (supply working tokens).
-- Body-diffing is intentionally conservative to avoid false positives on dynamic fields.
+- Body comparison uses a normalized fingerprint (good for identical leaks); it does not yet do field-level semantic diffing.
+- Public endpoints must be marked (`"public": true`) to avoid false `missing_auth` noise.
+- Only test systems you are explicitly authorized to test.
 
 ## Roadmap
 
 - [ ] Har/Burp sitemap import
-- [ ] Response-body similarity diff (highlight field-level leaks)
-- [ ] Auth-flow helpers (cookie jar / session refresh)
+- [ ] Field-level response diff (highlight leaked fields)
+- [ ] Auth-flow helpers (session refresh / cookie jar)
 - [ ] SARIF output
+- [ ] OpenAPI security-scheme aware role mapping
+
+## Development
+
+```bash
+PYTHONPATH=. pytest -q
+```
 
 ## License
 

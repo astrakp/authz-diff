@@ -1,15 +1,33 @@
 from __future__ import annotations
 
 import json
+import shlex
 import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Optional
 
-from .models import Endpoint, ResponseSnapshot, Role
+from .models import Endpoint, ResponseSnapshot, Role, fingerprint_body
 
-DEFAULT_UA = "authz-diff/0.1 (+https://github.com/astrakp/authz-diff)"
+DEFAULT_UA = "authz-diff/0.2 (+https://github.com/astrakp/authz-diff)"
+REDACT_HEADERS = {"authorization", "cookie", "x-api-key", "proxy-authorization"}
+
+
+def _redact(headers: dict[str, str]) -> dict[str, str]:
+    out = {}
+    for k, v in headers.items():
+        out[k] = "<redacted>" if k.lower() in REDACT_HEADERS else v
+    return out
+
+
+def build_curl(url: str, method: str, headers: dict[str, str], body: bytes | None) -> str:
+    parts = ["curl", "-i", "-X", method.upper(), shlex.quote(url)]
+    for k, v in _redact(headers).items():
+        parts += ["-H", shlex.quote(f"{k}: {v}")]
+    if body:
+        parts += ["--data", shlex.quote(body.decode("utf-8", errors="replace")[:2000])]
+    return " ".join(parts)
 
 
 def send(
@@ -20,7 +38,9 @@ def send(
     verify_tls: bool = True,
     extra_headers: Optional[dict[str, str]] = None,
 ) -> ResponseSnapshot:
-    url = base_url.rstrip("/") + "/" + endpoint.resolved_path().lstrip("/")
+    method = endpoint.method.upper()
+    resolved = endpoint.resolved_path(role)
+    url = base_url.rstrip("/") + "/" + resolved.lstrip("/")
     if endpoint.query:
         sep = "&" if "?" in url else "?"
         url = url + sep + urllib.parse.urlencode(endpoint.query)
@@ -44,7 +64,8 @@ def send(
         else:
             data = str(endpoint.body).encode()
 
-    req = urllib.request.Request(url, data=data, headers=headers, method=endpoint.method.upper())
+    curl = build_curl(url, method, headers, data)
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
     ctx = None
     if not verify_tls:
         ctx = ssl.create_default_context()
@@ -62,6 +83,10 @@ def send(
                 content_type=ct,
                 body_preview=preview,
                 headers=dict(resp.headers),
+                body_sha256=fingerprint_body(body),
+                url=url,
+                method=method,
+                curl=curl,
             )
     except urllib.error.HTTPError as e:
         body = b""
@@ -77,6 +102,10 @@ def send(
             content_type=ct,
             body_preview=preview,
             headers=dict(e.headers) if e.headers else {},
+            body_sha256=fingerprint_body(body),
+            url=url,
+            method=method,
+            curl=curl,
         )
     except Exception as e:
         return ResponseSnapshot(
@@ -86,4 +115,7 @@ def send(
             body_preview="",
             headers={},
             error=f"{type(e).__name__}: {e}",
+            url=url,
+            method=method,
+            curl=curl,
         )

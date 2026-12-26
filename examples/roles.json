@@ -1,7 +1,8 @@
 {
   "roles": [
-    { "name": "anon", "token": null },
-    { "name": "user", "token": "USER_TOKEN_HERE" },
-    { "name": "admin", "token": "ADMIN_TOKEN_HERE" }
+    { "name": "anon",  "token": null },
+    { "name": "userA", "token": "USER_A_TOKEN_HERE", "vars": { "id": "1" } },
+    { "name": "userB", "token": "USER_B_TOKEN_HERE", "vars": { "id": "2" } },
+    { "name": "admin", "token": "ADMIN_TOKEN_HERE",  "vars": { "id": "1" } }
   ]
 }

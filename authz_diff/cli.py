@@ -14,7 +14,7 @@ from .spec import load_endpoints
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="authz-diff",
-        description="Replay API endpoints across roles and flag IDOR/BOLA/missing-auth gaps.",
+        description="Replay API endpoints across roles and flag IDOR/BOLA/missing-auth gaps (authorized testing only).",
     )
     p.add_argument("--base-url", required=True, help="Base URL, e.g. https://api.example.com")
     p.add_argument(
@@ -30,7 +30,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", default="authz-diff-report", help="Output basename (default: authz-diff-report)")
     p.add_argument("--format", choices=["md", "html", "both", "json"], default="both", help="Report format")
     p.add_argument("--timeout", type=float, default=10.0, help="Per-request timeout seconds (default: 10)")
-    p.add_argument("--insecure", action="store_true", help="Disable TLS verification")
+    p.add_argument("--insecure", action="store_true", help="Disable TLS verification (unsafe; off by default)")
     p.add_argument(
         "--header",
         action="append",
@@ -40,6 +40,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--fail-on", choices=["none", "high", "medium", "low", "info"], default="none",
                    help="Exit non-zero if a finding at/above this severity exists (for CI)")
+    p.add_argument("--max-requests", type=int, default=0, help="Cap total requests (0 = unlimited). Safety guard for large specs.")
+    p.add_argument("--only-methods", default="", help="Comma-separated methods to include, e.g. GET,POST")
+    p.add_argument("--dry-run", action="store_true", help="Parse inputs and print planned requests; send nothing")
     return p
 
 
@@ -54,6 +57,7 @@ def load_roles(path: str) -> list[Role]:
                 token=r.get("token"),
                 headers=r.get("headers") or {},
                 cookies=r.get("cookies") or "",
+                vars=r.get("vars") or {},
             )
         )
     return roles
@@ -77,6 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     roles = load_roles(args.roles)
     endpoints = load_endpoints(args.spec)
     extra_headers = parse_headers(args.header)
+    only_methods = {m.strip().upper() for m in args.only_methods.split(",") if m.strip()} or None
 
     if not roles:
         print("error: no roles defined", file=sys.stderr)
@@ -85,7 +90,21 @@ def main(argv: list[str] | None = None) -> int:
         print("error: no endpoints found in spec", file=sys.stderr)
         return 2
 
-    print(f"[*] {len(endpoints)} endpoints x {len(roles)} roles -> {args.base_url}")
+    planned = 0
+    for ep in endpoints:
+        if only_methods and ep.method.upper() not in only_methods:
+            continue
+        planned += len(roles)
+    print(f"[*] {len(endpoints)} endpoints x {len(roles)} roles -> {args.base_url} ({planned} planned requests)")
+    if args.dry_run:
+        for ep in endpoints:
+            if only_methods and ep.method.upper() not in only_methods:
+                continue
+            for role in roles:
+                print(f"  {ep.method.upper():6} {ep.resolved_path(role)}  role={role.name}")
+        print("[*] dry-run: no requests sent")
+        return 0
+
     report = run_scan(
         base_url=args.base_url,
         endpoints=endpoints,
@@ -93,13 +112,12 @@ def main(argv: list[str] | None = None) -> int:
         timeout=args.timeout,
         verify_tls=not args.insecure,
         extra_headers=extra_headers or None,
+        max_requests=args.max_requests,
+        only_methods=only_methods,
     )
 
     out = Path(args.out)
     fmt = args.format
-    if fmt in ("json", "both", "md", "html"):
-        # always write json as the machine-readable artifact when not md/html-only? keep simple:
-        pass
     if fmt in ("md", "both"):
         md_path = out.with_suffix(".md")
         md_path.write_text(render_markdown(report))
@@ -108,11 +126,7 @@ def main(argv: list[str] | None = None) -> int:
         html_path = out.with_suffix(".html")
         html_path.write_text(render_html(report))
         print(f"[+] wrote {html_path}")
-    if fmt == "json":
-        json_path = out.with_suffix(".json")
-        json_path.write_text(json.dumps(report, indent=2))
-        print(f"[+] wrote {json_path}")
-    if fmt == "both":
+    if fmt in ("json", "both"):
         json_path = out.with_suffix(".json")
         json_path.write_text(json.dumps(report, indent=2))
         print(f"[+] wrote {json_path}")
@@ -126,6 +140,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[!] findings: {summary}")
     else:
         print("[+] no findings flagged by heuristics")
+    print("[i] heuristic triage only — confirm exploitability before reporting")
 
     threshold = args.fail_on
     if threshold != "none":
