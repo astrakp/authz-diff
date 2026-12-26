@@ -30,7 +30,7 @@ def test_potential_bola_on_object_endpoint_same_fingerprint():
     results = {"userA": snap(200, body=body), "userB": snap(200, body=body)}
     findings = analyze(ep, results, roles)
     f = [x for x in findings if x.kind == "potential_bola"]
-    assert f and f[0].severity == "HIGH" and f[0].confidence == "medium"
+    assert f and f[0].severity == "HIGH" and f[0].confidence == "high"
 
 
 def test_bola_owner_role_different_principal_same_body():
@@ -75,3 +75,13 @@ def test_server_error_flagged():
     results = {"user": snap(500, body="oops")}
     findings = analyze(ep, results, roles)
     assert any(f.kind == "server_error" and f.severity == "MEDIUM" for f in findings)
+
+
+def test_potential_bola_different_fingerprints_low_confidence():
+    ep = Endpoint(method="GET", path="/api/users/{id}", path_params={"id": "2"})
+    roles = [Role(name="userA", token="a"), Role(name="userB", token="b")]
+    results = {"userA": snap(200, body='{"id":2,"owner":"userA"}'),
+               "userB": snap(200, body='{"id":2,"owner":"userB"}')}
+    findings = analyze(ep, results, roles)
+    f = [x for x in findings if x.kind == "potential_bola"]
+    assert f and f[0].severity == "MEDIUM" and f[0].confidence == "low"

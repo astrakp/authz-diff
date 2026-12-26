@@ -123,7 +123,7 @@ Note S1 and V3 both return `200` for four authenticated roles; the difference is
 | **Detection rate** | **100%** |
 | **False-positive rate** | **0%** |
 
-Each finding is additionally tagged with an `evidence_class` (`unauthenticated_success`, `fingerprint_match`, `uniform_success`, `status_diff`, `transport_error`) and a `confidence` level, so a reviewer can tell *why* a candidate was flagged rather than reading only a status code.
+Each finding is additionally tagged with an `evidence_class` (`unauthenticated_success`, `fingerprint_match`, `uniform_success`, `status_diff`, `transport_error`) and a `confidence` level. BOLA confidence is **high** when a declared `owner_role` is set and a different authenticated role receives the same normalized response fingerprint, or when 2+ authenticated roles resolve to the same object path with identical fingerprints; it drops to **low** when fingerprints differ and manual confirmation is required. This lets a reviewer tell *why* a candidate was flagged rather than reading only a status code.
 
 Machine-readable output: [`docs/research/benchmark-results.json`](benchmark-results.json).
 

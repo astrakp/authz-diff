@@ -93,7 +93,7 @@ def analyze(
                     severity="HIGH" if same else "MEDIUM",
                     kind="potential_bola",
                     endpoint=label,
-                    confidence="medium" if same else "low",
+                    confidence="high" if same and len(non_anon_success) >= 2 else "low",
                     remediation="Enforce object-level authorization and confirm responses are scoped to the caller's principal.",
                     message=(
                         f"Object endpoint succeeds for multiple authenticated roles ({', '.join(r.name for r, _ in successes)})"

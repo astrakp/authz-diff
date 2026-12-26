@@ -19,7 +19,7 @@
   "false_positive_rate": 0.0,
   "total_requests": 30,
   "findings": 9,
-  "execution_time_ms": 1.83,
+  "execution_time_ms": 2.52,
   "evaluated": [
     {
       "endpoint": "V1_cross_tenant_invoice_read",
