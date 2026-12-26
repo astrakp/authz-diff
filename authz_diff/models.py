@@ -80,6 +80,7 @@ class Finding:
     message: str
     evidence: dict[str, Any] = field(default_factory=dict)
     confidence: str = "medium"  # low/medium/high
+    evidence_class: str = ""  # fingerprint_match / status_diff / unauthenticated_success / uniform_success / transport_error
     remediation: str = ""
 
 

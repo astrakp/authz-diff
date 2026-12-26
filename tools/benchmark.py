@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -69,6 +70,7 @@ def local_send(
 
 
 def run_benchmark(use_http: bool = False, base_url: str = "http://127.0.0.1:5006") -> dict:
+    started = time.perf_counter()
     reset()
     spec_data = json.loads(SPEC.read_text())
     labels = {e["name"]: e for e in spec_data["endpoints"]}
@@ -83,6 +85,7 @@ def run_benchmark(use_http: bool = False, base_url: str = "http://127.0.0.1:5006
         label = labels.get(r["endpoint"], {})
         expect_flaw = bool(label.get("expect_flaw", False))
         kinds = {f["kind"] for f in r["findings"] if f["kind"] not in NON_GAP_KINDS}
+        evidence_classes = sorted({f.get("evidence_class") for f in r["findings"] if f.get("evidence_class")})
         expected_kinds = set(label.get("expected_kinds") or [])
         detected = bool(kinds) and (not expected_kinds or bool(kinds & expected_kinds))
         if expect_flaw and detected:
@@ -100,6 +103,7 @@ def run_benchmark(use_http: bool = False, base_url: str = "http://127.0.0.1:5006
             "expect_flaw": expect_flaw,
             "expected_kinds": sorted(expected_kinds),
             "observed_kinds": sorted(kinds),
+            "evidence_classes": evidence_classes,
             "detected": detected,
             "status": "true_positive" if expect_flaw and detected else
                       "false_negative" if expect_flaw and not detected else
@@ -119,6 +123,7 @@ def run_benchmark(use_http: bool = False, base_url: str = "http://127.0.0.1:5006
         "false_positive_rate": round(fp / total_controls, 4) if total_controls else 0.0,
         "total_requests": report["request_count"],
         "findings": report["finding_count"],
+        "execution_time_ms": round((time.perf_counter() - started) * 1000, 2),
         "evaluated": evaluated,
     }
 
@@ -130,7 +135,7 @@ def main(argv=None) -> int:
     p.add_argument("--json-out", default="", help="Optional path to write JSON results")
     args = p.parse_args(argv)
     result = run_benchmark(use_http=args.http, base_url=args.base_url)
-    print(f"mode={result['mode']}  requests={result['total_requests']}  findings={result['findings']}")
+    print(f"mode={result['mode']}  requests={result['total_requests']}  findings={result['findings']}  time={result['execution_time_ms']}ms")
     print(f"detection_rate={result['detection_rate']:.0%}  false_positive_rate={result['false_positive_rate']:.0%}")
     print("counts:", json.dumps(result["counts"]))
     for e in result["evaluated"]:

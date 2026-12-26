@@ -19,6 +19,7 @@
   "false_positive_rate": 0.0,
   "total_requests": 30,
   "findings": 9,
+  "execution_time_ms": 1.83,
   "evaluated": [
     {
       "endpoint": "V1_cross_tenant_invoice_read",
@@ -32,6 +33,10 @@
       "observed_kinds": [
         "missing_auth",
         "potential_bola"
+      ],
+      "evidence_classes": [
+        "fingerprint_match",
+        "unauthenticated_success"
       ],
       "detected": true,
       "status": "true_positive",
@@ -55,6 +60,10 @@
         "missing_auth",
         "potential_bola"
       ],
+      "evidence_classes": [
+        "fingerprint_match",
+        "unauthenticated_success"
+      ],
       "detected": true,
       "status": "true_positive",
       "responses": {
@@ -77,6 +86,9 @@
       "observed_kinds": [
         "potential_bola"
       ],
+      "evidence_classes": [
+        "fingerprint_match"
+      ],
       "detected": true,
       "status": "true_positive",
       "responses": {
@@ -94,6 +106,7 @@
       "expect_flaw": false,
       "expected_kinds": [],
       "observed_kinds": [],
+      "evidence_classes": [],
       "detected": false,
       "status": "true_negative",
       "responses": {
@@ -111,6 +124,7 @@
       "expect_flaw": false,
       "expected_kinds": [],
       "observed_kinds": [],
+      "evidence_classes": [],
       "detected": false,
       "status": "true_negative",
       "responses": {
@@ -128,6 +142,7 @@
       "expect_flaw": false,
       "expected_kinds": [],
       "observed_kinds": [],
+      "evidence_classes": [],
       "detected": false,
       "status": "true_negative",
       "responses": {

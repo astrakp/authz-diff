@@ -201,8 +201,24 @@ def analyze(
         if k in seen:
             continue
         seen.add(k)
+        f.evidence_class = _classify_evidence(f, results)
         uniq.append(f)
     return uniq
+
+
+def _classify_evidence(f: Finding, results: dict[str, ResponseSnapshot]) -> str:
+    snaps = list(results.values()) if results else []
+    if f.kind == "request_error":
+        return "transport_error"
+    if f.kind == "missing_auth":
+        return "unauthenticated_success"
+    if f.kind == "state_change_without_clear_auth_boundary":
+        return "uniform_success"
+    fps = [s.body_sha256 for s in snaps if s.status in SUCCESS and s.body_sha256]
+    if fps and len(set(fps)) == 1 and len(fps) >= 2:
+        return "fingerprint_match"
+    statuses = {s.status for s in snaps}
+    return "status_diff" if len(statuses) > 1 else "uniform_success"
 
 
 def _share_object(successes, resolved_paths: Optional[dict[str, str]]) -> bool:

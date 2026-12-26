@@ -32,3 +32,11 @@ def test_benchmark_100pct_detection_zero_false_positives():
     assert result["detection_rate"] == 1.0
     assert result["false_positive_rate"] == 0.0
     assert result["counts"] == {"true_positive": 3, "false_negative": 0, "false_positive": 0, "true_negative": 3}
+
+
+def test_evidence_classification():
+    result = run_benchmark()
+    by_name = {e["endpoint"]: e for e in result["evaluated"]}
+    assert "unauthenticated_success" in by_name["V1_cross_tenant_invoice_read"]["evidence_classes"]
+    assert "fingerprint_match" in by_name["V3_cross_tenant_status_change"]["evidence_classes"]
+    assert result["execution_time_ms"] >= 0

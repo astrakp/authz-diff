@@ -118,8 +118,12 @@ Note S1 and V3 both return `200` for four authenticated roles; the difference is
 | True positives | 3 / 3 |
 | False negatives | 0 |
 | False positives | 0 / 3 |
+| True negatives | 3 / 3 |
+| Execution time (in-process, median run) | ~2 ms |
 | **Detection rate** | **100%** |
 | **False-positive rate** | **0%** |
+
+Each finding is additionally tagged with an `evidence_class` (`unauthenticated_success`, `fingerprint_match`, `uniform_success`, `status_diff`, `transport_error`) and a `confidence` level, so a reviewer can tell *why* a candidate was flagged rather than reading only a status code.
 
 Machine-readable output: [`docs/research/benchmark-results.json`](benchmark-results.json).
 

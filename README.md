@@ -19,7 +19,7 @@ Broken Object Level Authorization (BOLA/IDOR) is the #1 API risk (OWASP API1:202
 - **OpenAPI 3.x** input (auto-discovers endpoints, synthesizes example params/bodies) or a simple endpoints JSON.
 - **Multi-identity replay:** any number of roles (`anon`, `userA`, `userB`, `admin`...), each with its own token/headers/cookies/vars.
 - **Per-role object IDs:** resolve `{id}` differently per role (critical for real BOLA testing).
-- **Evidence-first findings:** status/length/body fingerprint, resolved URL, and a redacted `curl` repro per finding.
+- **Evidence-first findings:** status/length/body fingerprint, resolved URL, evidence class (`fingerprint_match`, `unauthenticated_success`, `status_diff`, …), confidence, and a redacted `curl` repro.
 - **Heuristics (triage, not proof):**
   - `missing_auth` — unauthenticated role receives 2xx on a non-public endpoint
   - `potential_bola` — an object endpoint succeeds for a different principal than the owner (stronger when response fingerprints match)
@@ -186,7 +186,7 @@ A controlled two-tenant authorization study ships with the repo: 3 labeled flaws
 
 ```bash
 PYTHONPATH=. python tools/benchmark.py
-# mode=in-process  requests=30  findings=9
+# mode=in-process  requests=30  findings=9  time=~2ms
 # detection_rate=100%  false_positive_rate=0%
 # counts: {"true_positive": 3, "false_negative": 0, "false_positive": 0, "true_negative": 3}
 ```
