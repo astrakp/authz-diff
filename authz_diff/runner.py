@@ -39,14 +39,15 @@ def run_scan(
             request_count += 1
         if not per_role:
             break
-        findings = analyze(ep, per_role, [r for r in roles if r.name in per_role])
+        resolved_paths = {r.name: ep.resolved_path(r) for r in roles if r.name in per_role}
+        findings = analyze(ep, per_role, [r for r in roles if r.name in per_role], resolved_paths)
         all_findings.extend(findings)
         results.append(
             {
                 "endpoint": ep.label,
                 "method": method,
                 "path": ep.path,
-                "resolved_paths": {name: ep.resolved_path(role) for role, name in ((r, r.name) for r in roles) if name in per_role},
+                "resolved_paths": resolved_paths,
                 "public": ep.public,
                 "owner_role": ep.owner_role,
                 "responses": {name: asdict(snap) for name, snap in per_role.items()},

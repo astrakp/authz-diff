@@ -1,0 +1,142 @@
+{
+  "fixture": "examples/multitenant_api.py",
+  "spec": "examples/multitenant_spec.json",
+  "roles": [
+    "anon",
+    "alice",
+    "bob",
+    "carol",
+    "dave"
+  ],
+  "mode": "in-process",
+  "counts": {
+    "true_positive": 3,
+    "false_negative": 0,
+    "false_positive": 0,
+    "true_negative": 3
+  },
+  "detection_rate": 1.0,
+  "false_positive_rate": 0.0,
+  "total_requests": 30,
+  "findings": 9,
+  "evaluated": [
+    {
+      "endpoint": "V1_cross_tenant_invoice_read",
+      "method": "GET",
+      "path": "/api/tenants/{tenant_id}/invoices/{invoice_id}",
+      "expect_flaw": true,
+      "expected_kinds": [
+        "missing_auth",
+        "potential_bola"
+      ],
+      "observed_kinds": [
+        "missing_auth",
+        "potential_bola"
+      ],
+      "detected": true,
+      "status": "true_positive",
+      "responses": {
+        "anon": 200,
+        "alice": 200,
+        "bob": 200,
+        "carol": 200,
+        "dave": 200
+      }
+    },
+    {
+      "endpoint": "V2_missing_auth_tenant_members",
+      "method": "GET",
+      "path": "/api/tenants/{tenant_id}/members",
+      "expect_flaw": true,
+      "expected_kinds": [
+        "missing_auth"
+      ],
+      "observed_kinds": [
+        "missing_auth",
+        "potential_bola"
+      ],
+      "detected": true,
+      "status": "true_positive",
+      "responses": {
+        "anon": 200,
+        "alice": 200,
+        "bob": 200,
+        "carol": 200,
+        "dave": 200
+      }
+    },
+    {
+      "endpoint": "V3_cross_tenant_status_change",
+      "method": "PATCH",
+      "path": "/api/invoices/{id}/status",
+      "expect_flaw": true,
+      "expected_kinds": [
+        "potential_bola",
+        "state_change_without_clear_auth_boundary"
+      ],
+      "observed_kinds": [
+        "potential_bola"
+      ],
+      "detected": true,
+      "status": "true_positive",
+      "responses": {
+        "anon": 401,
+        "alice": 200,
+        "bob": 200,
+        "carol": 200,
+        "dave": 200
+      }
+    },
+    {
+      "endpoint": "S1_tenant_and_owner_enforced",
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "expect_flaw": false,
+      "expected_kinds": [],
+      "observed_kinds": [],
+      "detected": false,
+      "status": "true_negative",
+      "responses": {
+        "anon": 401,
+        "alice": 200,
+        "bob": 200,
+        "carol": 200,
+        "dave": 200
+      }
+    },
+    {
+      "endpoint": "S2_identity_scoped",
+      "method": "GET",
+      "path": "/api/me",
+      "expect_flaw": false,
+      "expected_kinds": [],
+      "observed_kinds": [],
+      "detected": false,
+      "status": "true_negative",
+      "responses": {
+        "anon": 401,
+        "alice": 200,
+        "bob": 200,
+        "carol": 200,
+        "dave": 200
+      }
+    },
+    {
+      "endpoint": "S3_explicit_public",
+      "method": "GET",
+      "path": "/api/health",
+      "expect_flaw": false,
+      "expected_kinds": [],
+      "observed_kinds": [],
+      "detected": false,
+      "status": "true_negative",
+      "responses": {
+        "anon": 200,
+        "alice": 200,
+        "bob": 200,
+        "carol": 200,
+        "dave": 200
+      }
+    }
+  ]
+}

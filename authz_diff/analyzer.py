@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Optional
+
 from .models import Endpoint, Finding, ResponseSnapshot, Role
 
 AUTH_DENY = {401, 403}
@@ -10,6 +12,7 @@ def analyze(
     endpoint: Endpoint,
     results: dict[str, ResponseSnapshot],
     roles: list[Role],
+    resolved_paths: Optional[dict[str, str]] = None,
 ) -> list[Finding]:
     """Compare per-role responses and emit findings.
 
@@ -80,10 +83,11 @@ def analyze(
                     )
                 )
 
-        elif len(non_anon_success) >= 2:
-            # compare fingerprints across distinct authenticated roles
+        elif len(non_anon_success) >= 2 and _share_object(non_anon_success, resolved_paths):
+            # only flag cross-role access when 2+ roles hit the SAME object path.
+            # distinct per-principal objects with distinct responses = correct isolation.
             fps = {s.body_sha256 for _, s in non_anon_success if s.body_sha256}
-            same = len(fps) == 1 and len(non_anon_success) >= 2
+            same = len(fps) == 1
             findings.append(
                 Finding(
                     severity="HIGH" if same else "MEDIUM",
@@ -99,7 +103,7 @@ def analyze(
                     evidence=_evidence(results),
                 )
             )
-        elif anon_success and non_anon_success and not endpoint.public:
+        elif anon_success and non_anon_success and not endpoint.public and _share_object(successes, resolved_paths):
             findings.append(
                 Finding(
                     severity="MEDIUM",
@@ -199,6 +203,18 @@ def analyze(
         seen.add(k)
         uniq.append(f)
     return uniq
+
+
+def _share_object(successes, resolved_paths: Optional[dict[str, str]]) -> bool:
+    """True when 2+ succeeding roles requested the same resolved path.
+
+    Without path information, assume shared (conservative for backwards compatibility).
+    """
+    if not resolved_paths:
+        return True
+    paths = [resolved_paths.get(r.name) for r, _ in successes]
+    paths = [p for p in paths if p]
+    return len(set(paths)) < len(paths)
 
 
 def _same_object(a: ResponseSnapshot, b: ResponseSnapshot) -> bool:

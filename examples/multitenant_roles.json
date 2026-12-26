@@ -1,0 +1,9 @@
+{
+  "roles": [
+    { "name": "anon", "token": null },
+    { "name": "alice", "token": "tok-alice", "vars": { "id": "inv-100", "tenant_id": "acme", "invoice_id": "inv-100" } },
+    { "name": "bob", "token": "tok-bob", "vars": { "id": "inv-101", "tenant_id": "acme", "invoice_id": "inv-100" } },
+    { "name": "carol", "token": "tok-carol", "vars": { "id": "inv-200", "tenant_id": "globex", "invoice_id": "inv-100" } },
+    { "name": "dave", "token": "tok-dave", "vars": { "id": "inv-201", "tenant_id": "globex", "invoice_id": "inv-100" } }
+  ]
+}

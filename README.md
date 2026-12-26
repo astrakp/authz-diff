@@ -180,6 +180,24 @@ The demo server intentionally exposes:
 - Public endpoints must be marked (`"public": true`) to avoid false `missing_auth` noise.
 - Only test systems you are explicitly authorized to test.
 
+## Research & reproducible benchmark
+
+A controlled two-tenant authorization study ships with the repo: 3 labeled flaws (cross-tenant BOLA, missing-auth tenant enumeration, state-changing IDOR) and 3 secure controls, exercised across 5 identities / 30 requests.
+
+```bash
+PYTHONPATH=. python tools/benchmark.py
+# mode=in-process  requests=30  findings=9
+# detection_rate=100%  false_positive_rate=0%
+# counts: {"true_positive": 3, "false_negative": 0, "false_positive": 0, "true_negative": 3}
+```
+
+- Full case study (threat model, root cause, evidence, remediation, limitations): [`docs/research/multi-tenant-authorization.md`](docs/research/multi-tenant-authorization.md)
+- Machine-readable results: [`docs/research/benchmark-results.json`](docs/research/benchmark-results.json)
+- Fixture + labeled spec: [`examples/multitenant_api.py`](examples/multitenant_api.py), [`examples/multitenant_spec.json`](examples/multitenant_spec.json)
+- Interactive demo: `python examples/multitenant_api.py` then `PYTHONPATH=. python tools/benchmark.py --http`
+
+The benchmark is enforced in CI (`pytest`) and is a triage evaluation on a controlled fixture, not a claim of universal detection.
+
 ## Roadmap
 
 - [ ] Har/Burp sitemap import

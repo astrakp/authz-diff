@@ -1,0 +1,75 @@
+{
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/tenants/{tenant_id}/invoices/{invoice_id}",
+      "name": "V1_cross_tenant_invoice_read",
+      "path_params_by_role": {
+        "anon": { "tenant_id": "globex", "invoice_id": "inv-200" },
+        "alice": { "tenant_id": "globex", "invoice_id": "inv-200" },
+        "bob": { "tenant_id": "globex", "invoice_id": "inv-200" },
+        "carol": { "tenant_id": "globex", "invoice_id": "inv-200" },
+        "dave": { "tenant_id": "globex", "invoice_id": "inv-200" }
+      },
+      "owner_role": "carol",
+      "expect_flaw": true,
+      "expected_kinds": ["missing_auth", "potential_bola"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/tenants/{tenant_id}/members",
+      "name": "V2_missing_auth_tenant_members",
+      "path_params_by_role": {
+        "anon": { "tenant_id": "globex" },
+        "alice": { "tenant_id": "globex" },
+        "bob": { "tenant_id": "globex" },
+        "carol": { "tenant_id": "globex" },
+        "dave": { "tenant_id": "globex" }
+      },
+      "expect_flaw": true,
+      "expected_kinds": ["missing_auth"]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/invoices/{id}/status",
+      "name": "V3_cross_tenant_status_change",
+      "body": { "status": "paid" },
+      "path_params_by_role": {
+        "anon": { "id": "inv-200" },
+        "alice": { "id": "inv-200" },
+        "bob": { "id": "inv-200" },
+        "carol": { "id": "inv-200" },
+        "dave": { "id": "inv-200" }
+      },
+      "owner_role": "carol",
+      "expect_flaw": true,
+      "expected_kinds": ["potential_bola", "state_change_without_clear_auth_boundary"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "name": "S1_tenant_and_owner_enforced",
+      "path_params_by_role": {
+        "anon": { "id": "inv-100" },
+        "alice": { "id": "inv-100" },
+        "bob": { "id": "inv-101" },
+        "carol": { "id": "inv-200" },
+        "dave": { "id": "inv-201" }
+      },
+      "expect_flaw": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/me",
+      "name": "S2_identity_scoped",
+      "expect_flaw": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "name": "S3_explicit_public",
+      "public": true,
+      "expect_flaw": false
+    }
+  ]
+}
