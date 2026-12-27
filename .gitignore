@@ -12,6 +12,7 @@ build/
 !pyproject.json
 demo-report.*
 report.*
+!authz_diff/report.py
 !docs/*.md
 !docs/*.html
 !docs/research/benchmark-results.json
